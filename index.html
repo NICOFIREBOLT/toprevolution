@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>v13 - Gerenciador de Remessas (por Guia)</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; }
+        h1 { text-align: center; }
+        
+        .sala-manager { background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .sala-manager-row { display: flex; gap: 15px; justify-content: space-between; align-items: flex-end; }
+        .sala-manager .form-group { display: flex; flex-direction: column; flex: 1; }
+        .sala-manager label { font-size: 14px; color: #555; margin-bottom: 5px; }
+        .sala-manager input[type="text"], .sala-manager select { font-size: 1.1em; padding: 8px; border: 1px solid #ccc; border-radius: 5px; }
+        .sala-manager button { padding: 9px 15px; font-size: 1.1em; font-weight: bold; color: white; border: none; border-radius: 5px; cursor: pointer; height: 40px; }
+        #btnCriarSala { background-color: #28a745; }
+        #btnDeletarSala { background-color: #dc3545; }
+        
+        .io-buttons { margin-top: 15px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
+        #btnExportarSala, #btnImportarSala, #btnExportarHTML { flex: 1; height: 40px; }
+        #btnExportarSala { background-color: #17a2b8; }
+        #btnImportarSala { background-color: #ffc107; color: #212529; }
+        #btnExportarHTML { background-color: #6f42c1; }
+        #fileInput { display: none; } 
+
+        #appWrapper { opacity: 0.3; pointer-events: none; transition: opacity 0.3s; }
+        #appWrapper.ativo { opacity: 1; pointer-events: all; }
+
+        .cash-dashboard { display: flex; justify-content: space-around; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; align-items: center; }
+        .cash-dashboard div { flex: 1; text-align: center; }
+        .cash-dashboard label { display: block; font-size: 14px; color: #555; margin-bottom: 5px; }
+        .cash-dashboard input[type="text"] { font-size: 1.2em; padding: 8px; border: 1px solid #ccc; border-radius: 5px; width: 80%; }
+        .cash-dashboard h2 { margin: 0; font-size: 1.5em; color: #333; }
+        .cash-dashboard #valorRestanteDisplay { font-size: 2.2em; font-weight: bold; color: #dc3545; }
+
+        .container { display: flex; gap: 20px; }
+        .input-panel { flex: 1; }
+        .input-panel textarea { width: 100%; height: 200px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 5px; padding: 10px; font-size: 14px; }
+        #generateBtn { width: 100%; margin-top: 10px; padding: 12px; font-size: 16px; font-weight: bold; color: white; border: none; border-radius: 5px; cursor: pointer; background-color: #007bff; }
+        
+        .waiting-room { flex: 2; background-color: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; height: 400px; overflow-y: auto; }
+        .waiting-room h2 { margin-top: 0; text-align: center; }
+        .doll-area { display: flex; flex-wrap: wrap; gap: 20px; }
+
+        /* --- O Boneco (MODIFICADO V13) --- */
+        .doll-container { display: flex; flex-direction: column; align-items: center; padding: 10px; border-radius: 8px; cursor: pointer; transition: transform 0.2s, background-color 0.2s; min-width: 90px; }
+        .doll-container:hover { transform: scale(1.1); background-color: #e9e9e9; }
+        /* Cima (Guia) */
+        .doll-label-top { font-size: 14px; font-weight: bold; color: #333; margin-bottom: 2px; text-align: center; white-space: nowrap; }
+        /* Baixo (Nome) */
+        .doll-label-bottom { font-size: 11px; font-weight: normal; color: #666; margin-bottom: 5px; text-align: center; white-space: nowrap; }
+        .doll-icon { font-size: 40px; }
+        .doll-container.checked-out { opacity: 0.5; background-color: #f0f0f0; }
+        .doll-container.checked-out:hover { transform: none; background-color: #f0f0f0; }
+
+        /* --- Modal (Pop-up) V12 --- */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: #fff; padding: 30px; border-radius: 8px; min-width: 400px; max-width: 600px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .modal-content h3 { margin-top: 0; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; }
+        .guias-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .guias-table th, .guias-table td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
+        .guias-table th { font-size: 0.9em; color: #555; }
+        .guias-table td:first-child { width: 50px; text-align: center; }
+        .guias-table input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+        .modal-footer { display: flex; justify-content: flex-end; margin-top: 25px; border-top: 1px solid #eee; padding-top: 20px; }
+        .modal-footer button { padding: 9px 15px; font-size: 1.1em; font-weight: bold; color: white; border: none; border-radius: 5px; cursor: pointer; height: 40px; }
+        .modal-close { background-color: #6c757d; }
+    </style>
+</head>
+<body>
+
+    <h1>v13 - Gerenciador de Remessas (por Guia)</h1>
+
+    <div class="sala-manager">
+        <div class="sala-manager-row">
+            <div class="form-group">
+                <label for="selectSala">Carregar Sala Existente:</label>
+                <select id="selectSala"><option value="">-- Selecione uma sala --</option></select>
+            </div>
+            <div class="form-group">
+                <label for="inputNovoNomeSala">Criar Nova Sala:</label>
+                <input type="text" id="inputNovoNomeSala" placeholder="Ex: Remessa 123">
+            </div>
+            <button id="btnCriarSala">Criar</button>
+            <button id="btnDeletarSala" title="Deletar a sala ATUALMENTE carregada">Deletar Sala Atual</button>
+        </div>
+        <div class="io-buttons">
+            <button id="btnExportarSala">Exportar Backup (JSON)</button>
+            <button id="btnImportarSala">Importar Backup (JSON)</button>
+            <button id="btnExportarHTML">Exportar Relatório (HTML)</button>
+            <input type="file" id="fileInput" accept=".json">
+        </div>
+    </div>
+
+    <div id="appWrapper">
+        <div class="cash-dashboard">
+            <div>
+                <label for="valorTotalInput">Valor TOTAL a Receber (R$)</label>
+                <input type="text" id="valorTotalInput" placeholder="Ex: 4179,73">
+            </div>
+            <div>
+                <h2>Valor Restante:</h2>
+                <span id="valorRestanteDisplay">R$ 0,00</span>
+            </div>
+        </div>
+        <div class="container">
+            <div class="input-panel">
+                <h2>Cole seus dados (Guia, Nome, Exame, Valor):</h2>
+                <textarea id="dataInput" placeholder="OBRIGATÓRIO:&#10;Guia,Nome,Exame,Valor&#10;123,Maria,Raio-X,100&#10;123,Maria,Sangue,50"></textarea>
+                <button id="generateBtn">Gerar/Atualizar Sala</button>
+            </div>
+            <div class="waiting-room">
+                <h2 id="salaTitulo">Sala de Espera</h2>
+                <div id="dollArea" class="doll-area"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="infoModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 id="modalTitle">Exames da Guia</h3>
+            <div id="modalBody">
+                <table class="guias-table">
+                    <thead>
+                        <tr>
+                            <th>Pago?</th>
+                            <th>Exame / Procedimento</th>
+                            <th>Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody id="guiasTbody">
+                        </tbody>
+                </table>
+            </div>
+            <div class="modal-footer" id="modalFooter">
+                 <button id="modalCloseBtn" class="modal-close">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Chaves de Armazenamento V13 ---
+        const MANAGER_KEY = 'salaManager_v13'; 
+        const DATA_PREFIX = 'salaData_v13_'; 
+        
+        let salaAtual = null;
+        // Nova estrutura V13: Agrupada por 'guia'
+        let database = []; // [{ guia: "12345", nome: "Maria", exames: [ {exame, valor, valorNum, pago} ], checkedOut: false }]
+        let totalRestante = 0.0;
+        let headersMap = {}; // { guia: 0, nome: 1, exame: 2, valor: 3 }
+        
+        // --- DOM Manager (V11) ---
+        const selectSala = document.getElementById('selectSala');
+        const inputNovoNomeSala = document.getElementById('inputNovoNomeSala');
+        const btnCriarSala = document.getElementById('btnCriarSala');
+        const btnDeletarSala = document.getElementById('btnDeletarSala');
+        const btnExportarSala = document.getElementById('btnExportarSala');
+        const btnImportarSala = document.getElementById('btnImportarSala');
+        const btnExportarHTML = document.getElementById('btnExportarHTML');
+        const fileInput = document.getElementById('fileInput');
+        const appWrapper = document.getElementById('appWrapper');
+        const salaTitulo = document.getElementById('salaTitulo');
+        
+        // --- DOM App (V11) ---
+        let valorTotalInput = document.getElementById('valorTotalInput');
+        let valorRestanteDisplay = document.getElementById('valorRestanteDisplay');
+        const dataInput = document.getElementById('dataInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const dollArea = document.getElementById('dollArea');
+        const modal = document.getElementById('infoModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalBody = document.getElementById('modalBody');
+        const guiasTbody = document.getElementById('guiasTbody');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
+        
+        // --- FUNÇÕES DE LÓGICA PRINCIPAL (V9 - Nenhuma mudança aqui) ---
+        function formatCurrency(value) {
+            return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+        function parseCurrency(value) {
+            if (typeof value !== 'string') return parseFloat(value) || 0;
+            let cleanValue = value.replace(/[^0-9,.]/g, "").replace(/\./g, "").replace(",", ".");
+            return parseFloat(cleanValue) || 0;
+        }
+
+        // --- FUNÇÕES DE GERENCIAMENTO (V11 - Nenhuma mudança aqui) ---
+        function getListaDeSalas() { return JSON.parse(localStorage.getItem(MANAGER_KEY)) || []; }
+        function saveListaDeSalas(lista) { localStorage.setItem(MANAGER_KEY, JSON.stringify(lista)); }
+
+        function popularDropdownSalas() {
+            const lista = getListaDeSalas();
+            selectSala.innerHTML = '<option value="">-- Selecione uma sala --</option>';
+            lista.forEach(nome => {
+                const option = document.createElement('option');
+                option.value = nome;
+                option.innerText = nome;
+                selectSala.appendChild(option);
+            });
+        }
+        function setAppAtivo(ativo) {
+            if (ativo) appWrapper.classList.add('ativo');
+            else appWrapper.classList.remove('ativo');
+        }
+        function limparEstadoApp() {
+            salaAtual = null; database = []; headersMap = {}; totalRestante = 0.0;
+            valorTotalInput.value = ''; dataInput.value = '';
+            valorRestanteDisplay.innerText = formatCurrency(0);
+            dollArea.innerHTML = ''; salaTitulo.innerText = 'Sala de Espera';
+            setAppAtivo(false);
+        }
+
+        // --- EVENTOS DO GERENCIADOR (V11) ---
+        btnCriarSala.addEventListener('click', () => {
+            const novoNome = inputNovoNomeSala.value.trim();
+            if (!novoNome) { alert("Por favor, digite um nome para a nova sala."); return; }
+            const lista = getListaDeSalas();
+            if (lista.includes(novoNome)) { alert("Já existe uma sala com esse nome."); return; }
+            lista.push(novoNome); saveListaDeSalas(lista);
+            const option = document.createElement('option');
+            option.value = novoNome; option.innerText = novoNome;
+            selectSala.appendChild(option); selectSala.value = novoNome;
+            selectSala.dispatchEvent(new Event('change'));
+            inputNovoNomeSala.value = '';
+        });
+        selectSala.addEventListener('change', () => {
+            const nomeSala = selectSala.value;
+            if (!nomeSala) { limparEstadoApp(); return; }
+            salaAtual = nomeSala;
+            const dataKey = DATA_PREFIX + salaAtual;
+            const savedData = localStorage.getItem(dataKey);
+            limparEstadoApp(); 
+            salaAtual = nomeSala; 
+            salaTitulo.innerText = `Sala: ${salaAtual}`;
+            setAppAtivo(true); 
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                valorTotalInput.value = data.valorTotal || '';
+                totalRestante = data.totalRestante || 0;
+                valorRestanteDisplay.innerText = formatCurrency(totalRestante);
+                dataInput.value = data.csvData || '';
+                database = data.database || [];
+                headersMap = data.headersMap || {};
+                dollArea.innerHTML = '';
+                database.forEach((remessaData, index) => createDollInUI(remessaData, index));
+            } else {
+                totalRestante = 0.0;
+                valorRestanteDisplay.innerText = formatCurrency(totalRestante);
+            }
+        });
+        btnDeletarSala.addEventListener('click', () => {
+            if (!salaAtual) { alert("Nenhuma sala está carregada para deletar."); return; }
+            if (!confirm(`Tem certeza que deseja deletar PERMANENTEMENTE a sala "${salaAtual}"?`)) return;
+            localStorage.removeItem(DATA_PREFIX + salaAtual);
+            let lista = getListaDeSalas();
+            lista = lista.filter(nome => nome !== salaAtual);
+            saveListaDeSalas(lista);
+            popularDropdownSalas();
+            limparEstadoApp();
+        });
+
+        // --- FUNÇÕES DE ARMAZENAMENTO (V12) ---
+        function saveData() {
+            if (!salaAtual) return;
+            const dataKey = DATA_PREFIX + salaAtual;
+            const dataToSave = {
+                valorTotal: valorTotalInput.value,
+                totalRestante: totalRestante,
+                csvData: dataInput.value,
+                database: database,
+                headersMap: headersMap
+            };
+            localStorage.setItem(dataKey, JSON.stringify(dataToSave));
+        }
+
+        // --- FUNÇÕES DA APLICAÇÃO (MODIFICADAS V13) ---
+        
+        // Lógica de recalcular valor total (V12)
+        valorTotalInput.addEventListener('change', function() {
+            if (!salaAtual) return;
+            let totalInicial = parseCurrency(valorTotalInput.value);
+            let totalDebitado = 0;
+            database.forEach(remessa => {
+                remessa.exames.forEach(exame => {
+                    if (exame.pago) {
+                        totalDebitado += exame.valorNum;
+                    }
+                });
+            });
+            totalRestante = totalInicial - totalDebitado;
+            valorRestanteDisplay.innerText = formatCurrency(totalRestante);
+            saveData();
+        });
+
+        // --- Evento: Gerar a Sala (REESCRITO V13) ---
+        generateBtn.addEventListener('click', function() {
+            if (!salaAtual) { alert("Por favor, crie ou carregue uma sala."); return; }
+            
+            let totalInicial = parseCurrency(valorTotalInput.value);
+            totalRestante = totalInicial;
+            const text = dataInput.value.trim();
+            if (!text) { alert("Por favor, cole algum dado."); return; }
+            
+            const lines = text.split('\n');
+            const headerLine = lines.shift().trim();
+            let separator = headerLine.includes('\t') ? '\t' : ',';
+            
+            // Mapeia os cabeçalhos (Guia, Nome, Exame, Valor)
+            headersMap = {};
+            headerLine.split(separator).map((h, i) => {
+                const headerLimpo = h.trim().toLowerCase();
+                headersMap[headerLimpo] = i; // Ex: { guia: 0, nome: 1, exame: 2, valor: 3 }
+            });
+
+            // Validação das colunas
+            if (headersMap['guia'] === undefined || headersMap['nome'] === undefined || headersMap['exame'] === undefined || headersMap['valor'] === undefined) {
+                alert("ERRO: Sua planilha precisa ter as colunas 'Guia', 'Nome', 'Exame' e 'Valor'.");
+                return;
+            }
+
+            // Agrupa as linhas por NÚMERO DA GUIA
+            const remessasAgrupadas = lines.reduce((acc, line) => {
+                if (line.trim() === "") return acc;
+                const values = line.split(separator).map(v => v.trim());
+                
+                const guia = values[headersMap['guia']];
+                const nome = values[headersMap['nome']];
+                const exame = values[headersMap['exame']];
+                const valorStr = values[headersMap['valor']];
+                const valorNum = parseCurrency(valorStr);
+
+                if (!guia) return acc; // Ignora linhas sem guia
+
+                // Encontra a remessa no acumulador (acc)
+                let remessa = acc.find(r => r.guia === guia);
+
+                // Cria o objeto do exame
+                const exameObj = {
+                    exame: exame,
+                    valor: valorStr,
+                    valorNum: valorNum,
+                    pago: false // Começa como não pago
+                };
+
+                if (remessa) {
+                    // Se a remessa existe, só adiciona o exame
+                    remessa.exames.push(exameObj);
+                } else {
+                    // Se é uma nova remessa, cria o objeto completo
+                    acc.push({
+                        guia: guia,
+                        nome: nome, // Pega o nome da primeira linha que encontrar
+                        exames: [exameObj],
+                        checkedOut: false // Status geral do boneco
+                    });
+                }
+                return acc;
+            }, []); // Começa com um array vazio
+
+            database = remessasAgrupadas; // Define o novo banco de dados
+            
+            // Renderiza os bonecos
+            dollArea.innerHTML = '';
+            database.forEach((remessaData, index) => {
+                createDollInUI(remessaData, index);
+            });
+            
+            valorRestanteDisplay.innerText = formatCurrency(totalRestante);
+            saveData();
+        });
+
+        // --- createDollInUI (MODIFICADO V13) ---
+        function createDollInUI(remessaData, index) {
+            const dollContainer = document.createElement('div');
+            dollContainer.className = 'doll-container';
+            dollContainer.dataset.index = index; // O índice da remessa no 'database'
+            
+            // Etiqueta de Cima (Guia)
+            const dollLabelTop = document.createElement('span');
+            dollLabelTop.className = 'doll-label-top';
+            dollLabelTop.innerText = remessaData.guia;
+            
+            // Etiqueta de Baixo (Nome)
+            const dollLabelBottom = document.createElement('span');
+            dollLabelBottom.className = 'doll-label-bottom';
+            dollLabelBottom.innerText = remessaData.nome;
+            
+            const dollIcon = document.createElement('div');
+            dollIcon.className = 'doll-icon';
+            
+            // Verifica se TODOS os exames estão pagos para definir o ícone
+            const todosPagos = remessaData.exames.every(exame => exame.pago);
+            remessaData.checkedOut = todosPagos; // Atualiza o status principal
+
+            if (remessaData.checkedOut) {
+                dollIcon.innerHTML = '🧍';
+                dollContainer.classList.add('checked-out');
+            } else {
+                dollIcon.innerHTML = '👤';
+                dollContainer.classList.remove('checked-out');
+            }
+            
+            dollContainer.appendChild(dollLabelTop); // Adiciona Guia
+            dollContainer.appendChild(dollLabelBottom); // Adiciona Nome
+            dollContainer.appendChild(dollIcon); // Adiciona Ícone
+            dollContainer.addEventListener('click', showInfo);
+            dollArea.appendChild(dollContainer);
+        }
+
+        // --- showInfo (MODIFICADO V13) ---
+        function showInfo(event) {
+            const container = event.currentTarget; 
+            const remessaIndex = container.dataset.index; 
+            const remessaData = database[remessaIndex]; 
+
+            modalTitle.innerText = `Guia: ${remessaData.guia} (${remessaData.nome})`;
+            guiasTbody.innerHTML = ''; // Limpa a tabela
+            
+            // Preenche a tabela de exames
+            remessaData.exames.forEach((exame, exameIndex) => {
+                const row = guiasTbody.insertRow();
+                
+                const cellCheck = row.insertCell();
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = exame.pago;
+                checkbox.dataset.remessaIndex = remessaIndex;
+                checkbox.dataset.exameIndex = exameIndex;
+                checkbox.addEventListener('change', handlePagamentoParcial); // Evento
+                cellCheck.appendChild(checkbox);
+
+                const cellExame = row.insertCell();
+                cellExame.innerText = exame.exame;
+
+                const cellValor = row.insertCell();
+                cellValor.innerText = formatCurrency(exame.valorNum);
+            });
+            
+            modal.style.display = 'flex';
+        }
+        
+        // --- handlePagamentoParcial (MODIFICADO V13) ---
+        function handlePagamentoParcial(event) {
+            const checkbox = event.target;
+            const remessaIndex = checkbox.dataset.remessaIndex;
+            const exameIndex = checkbox.dataset.exameIndex;
+            
+            const remessa = database[remessaIndex];
+            const exame = remessa.exames[exameIndex];
+            const valorExame = exame.valorNum;
+            
+            if (checkbox.checked) {
+                exame.pago = true;
+                totalRestante -= valorExame;
+            } else {
+                exame.pago = false;
+                totalRestante += valorExame;
+            }
+            
+            valorRestanteDisplay.innerText = formatCurrency(totalRestante);
+            
+            // Verifica se o boneco deve ficar "em pé"
+            const todosPagos = remessa.exames.every(e => e.pago);
+            remessa.checkedOut = todosPagos;
+            
+            // Atualiza o boneco na UI principal
+            const dollContainer = document.querySelector(`.doll-container[data-index='${remessaIndex}']`);
+            const dollIcon = dollContainer.querySelector('.doll-icon');
+            if (todosPagos) {
+                dollIcon.innerHTML = '🧍';
+                dollContainer.classList.add('checked-out');
+            } else {
+                dollIcon.innerHTML = '👤';
+                dollContainer.classList.remove('checked-out');
+            }
+            
+            saveData(); // Salva o progresso
+        }
+        
+        modalCloseBtn.addEventListener('click', () => { modal.style.display = 'none'; });
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal) modal.style.display = 'none';
+        });
+
+        // --- Funções de Import/Export (V11/V12) ---
+        btnExportarSala.addEventListener('click', () => {
+            if (!salaAtual) { alert("Por favor, carregue uma sala para exportá-la."); return; }
+            const dataKey = DATA_PREFIX + salaAtual;
+            const savedData = localStorage.getItem(dataKey);
+            if (!savedData) { alert("Não há dados salvos para esta sala."); return; }
+            const data = JSON.parse(savedData);
+            const exportData = { nomeSala: salaAtual, dados: data };
+            const jsonString = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `sala_${salaAtual.replace(/\s+/g, '_')}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+        btnImportarSala.addEventListener('click', () => { fileInput.click(); });
+        fileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const json = JSON.parse(e.target.result);
+                    if (!json.nomeSala || !json.dados) { throw new Error("Formato de arquivo JSON inválido."); }
+                    const nomeSala = json.nomeSala;
+                    const dados = json.dados;
+                    const dataKey = DATA_PREFIX + nomeSala;
+                    localStorage.setItem(dataKey, JSON.stringify(dados));
+                    let lista = getListaDeSalas();
+                    if (!lista.includes(nomeSala)) {
+                        lista.push(nomeSala);
+                        saveListaDeSalas(lista);
+                    }
+                    popularDropdownSalas();
+                    selectSala.value = nomeSala;
+                    selectSala.dispatchEvent(new Event('change'));
+                    alert(`Sala "${nomeSala}" importada com sucesso!`);
+                } catch (error) {
+                    alert("Erro ao importar o arquivo: " + error.message);
+                } finally {
+                    fileInput.value = '';
+                }
+            };
+            reader.readAsText(file);
+        });
+        
+        // --- Exportar Relatório HTML (MODIFICADO V13) ---
+        btnExportarHTML.addEventListener('click', () => {
+            if (!salaAtual) { alert("Por favor, carregue uma sala para exportar o relatório."); return; }
+            const relatorioHtml = gerarRelatorioHTML();
+            const blob = new Blob([relatorioHtml], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Relatorio_Sala_${salaAtual.replace(/\s+/g, '_')}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+        // Gera o HTML dos bonecos (V13)
+        function gerarHtmlBonecos() {
+            if (!database || database.length === 0) return '<p>Nenhuma remessa na sala.</p>';
+            let html = '';
+            database.forEach((remessaData) => {
+                const guia = remessaData.guia;
+                const nome = remessaData.nome;
+                const isCheckedOut = remessaData.checkedOut;
+                const icon = isCheckedOut ? '🧍' : '👤';
+                const checkedOutClass = isCheckedOut ? 'checked-out' : '';
+                
+                html += `
+                    <div class="doll-container ${checkedOutClass}">
+                        <span class="doll-label-top">${guia}</span>
+                        <span class="doll-label-bottom">${nome}</span>
+                        <div class="doll-icon">${icon}</div>
+                    </div>
+                `;
+            });
+            return html;
+        }
+
+        // Gera o arquivo HTML completo (V13)
+        function gerarRelatorioHTML() {
+            const nomeSala = salaAtual || "Sala Desconhecida";
+            const valorTotalFormatado = formatCurrency(parseCurrency(valorTotalInput.value));
+            const valorRestanteFormatado = formatCurrency(totalRestante);
+            const htmlBonecos = gerarHtmlBonecos();
+            const agora = new Date();
+            const dataGeracao = agora.toLocaleString('pt-BR');
+
+            // Template do Relatório (V13)
+            return `
+<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8"><title>Relatório - ${nomeSala}</title>
+<style>
+body { font-family: Arial, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; }
+h1 { text-align: center; } h3 { text-align: center; color: #555; }
+.cash-dashboard { display: flex; justify-content: space-around; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; align-items: center; }
+.cash-dashboard div { flex: 1; text-align: center; }
+.cash-dashboard h2 { margin: 0; font-size: 1.5em; color: #333; }
+.cash-dashboard .valor-label { font-size: 14px; color: #555; margin-bottom: 5px; }
+.cash-dashboard .valor-total { font-size: 2.2em; font-weight: bold; color: #28a745; }
+.cash-dashboard .valor-restante { font-size: 2.2em; font-weight: bold; color: #dc3545; }
+.waiting-room { background-color: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; height: 100%; }
+.waiting-room h2 { margin-top: 0; text-align: center; }
+.doll-area { display: flex; flex-wrap: wrap; gap: 20px; }
+/* Estilos do Boneco V13 */
+.doll-container { display: flex; flex-direction: column; align-items: center; padding: 10px; border-radius: 8px; min-width: 90px; }
+.doll-label-top { font-size: 14px; font-weight: bold; color: #333; margin-bottom: 2px; text-align: center; white-space: nowrap; }
+.doll-label-bottom { font-size: 11px; font-weight: normal; color: #666; margin-bottom: 5px; text-align: center; white-space: nowrap; }
+.doll-icon { font-size: 40px; }
+.doll-container.checked-out { opacity: 0.5; background-color: #f0f0f0; }
+</style></head><body>
+<h1>Relatório da Sala: ${nomeSala}</h1><h3>Gerado em: ${dataGeracao}</h3>
+<div class="cash-dashboard">
+<div><span class="valor-label">Valor TOTAL a Receber</span><div class="valor-total">${valorTotalFormatado}</div></div>
+<div><h2 class="valor-label">Valor Restante</h2><div class="valor-restante">${valorRestanteFormatado}</div></div>
+</div><div class="waiting-room"><h2>Remessas na Sala</h2><div class="doll-area">${htmlBonecos}</div></div>
+</body></html>`;
+        }
+
+
+        // --- INICIALIZAÇÃO DO APP ---
+        document.addEventListener('DOMContentLoaded', () => {
+            popularDropdownSalas();
+            limparEstadoApp();
+        });
+
+    </script>
+
+</body>
+</html>
